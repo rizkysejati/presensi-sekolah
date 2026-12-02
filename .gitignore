@@ -1,0 +1,20 @@
+# Library (bisa diunduh ulang dengan npm install)
+node_modules/
+
+# Rahasia dan data sekolah, JANGAN masuk Git
+.env
+data/
+*.sqlite
+*.sqlite3
+*.db
+uploads/
+backup/
+
+# File sampah
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# Tetap boleh disimpan (contoh isi .env tanpa rahasia)
+!.env.example
