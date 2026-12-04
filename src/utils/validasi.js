@@ -14,6 +14,13 @@ function idAngka(nilai) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+// Angka dari input, atau NaN kalau kosong/bukan angka
+function angka(nilai) {
+  if (typeof nilai === 'number') return nilai;
+  if (typeof nilai === 'string' && nilai.trim() !== '') return Number(nilai);
+  return NaN;
+}
+
 // Mengenali jenis error database: 'unik' (data kembar) atau 'relasi' (masih dipakai data lain)
 function jenisError(err) {
   if (err && err.code === 'SQLITE_CONSTRAINT_UNIQUE') return 'unik';
@@ -21,4 +28,4 @@ function jenisError(err) {
   return null;
 }
 
-module.exports = { teks, idAngka, jenisError };
+module.exports = { teks, idAngka, angka, jenisError };

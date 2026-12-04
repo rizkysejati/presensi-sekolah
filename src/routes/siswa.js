@@ -1,55 +1,28 @@
-// Route: /api/siswa
-const crypto = require('crypto');
+// Route: /api/siswa (data siswa, token QR, impor dan template Excel)
 const express = require('express');
-const { teks, idAngka, jenisError } = require('../util');
+const multer = require('multer');
+const { idAngka, jenisError } = require('../utils/validasi');
+const { lingkupSiswa } = require('../services/akses');
+const { buatToken, periksaSiswa, pesanKembar, imporBaris } = require('../services/siswa');
+const { bacaExcel } = require('../services/impor');
+const excel = require('../services/excel');
 
-// Token acak 24 karakter (144 bit), tidak bisa ditebak. Inilah isi QR siswa.
-const buatToken = () => crypto.randomBytes(18).toString('base64url');
-
-function pesanKembar(err) {
-  if (err.message.includes('siswa.nisn')) return 'NISN sudah dipakai siswa lain';
-  if (err.message.includes('siswa.nis')) return 'NIS sudah dipakai siswa lain';
-  return 'Data sudah ada';
-}
+// File impor disimpan sementara di memori, maksimal 2 MB
+const unggah = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
 
 function buatRouterSiswa({ db, wajibLogin, wajibRole }) {
   const router = express.Router();
   const admin = [wajibLogin, wajibRole('admin')];
 
-  const KOLOM = 's.id, s.nis, s.nisn, s.nama, s.jenis_kelamin, s.kelas_id, k.nama AS kelas_nama';
+  const KOLOM = 's.id, s.nis, s.nisn, s.nama, s.jenis_kelamin, s.kelas_id, s.aktif, k.nama AS kelas_nama';
   const DARI = 'FROM siswa s LEFT JOIN kelas k ON k.id = s.kelas_id';
   const ambil = (id) => db.prepare(`SELECT ${KOLOM}, s.qr_token ${DARI} WHERE s.id = ?`).get(id);
 
-  function bacaInput(body) {
-    const b = body || {};
-    const nis = teks(b.nis, 30);
-    if (!nis || !/^[A-Za-z0-9.\-]+$/.test(nis)) {
-      return { galat: 'NIS wajib diisi (huruf atau angka, tanpa spasi)' };
-    }
-    let nisn = null;
-    if (b.nisn !== undefined && b.nisn !== null && b.nisn !== '') {
-      nisn = teks(b.nisn, 10);
-      if (!nisn || !/^\d{10}$/.test(nisn)) return { galat: 'NISN harus 10 angka' };
-    }
-    const nama = teks(b.nama, 100);
-    if (!nama) return { galat: 'Nama siswa wajib diisi' };
-    if (b.jenis_kelamin !== 'L' && b.jenis_kelamin !== 'P') {
-      return { galat: 'Jenis kelamin harus L atau P' };
-    }
-    let kelasId = null;
-    if (b.kelas_id !== undefined && b.kelas_id !== null && b.kelas_id !== '') {
-      kelasId = idAngka(b.kelas_id);
-      if (!kelasId || !db.prepare('SELECT 1 FROM kelas WHERE id = ?').get(kelasId)) {
-        return { galat: 'Kelas tidak ditemukan' };
-      }
-    }
-    return { nis, nisn, nama, jk: b.jenis_kelamin, kelasId };
-  }
-
-  // Admin dan guru boleh melihat daftar; token QR hanya terlihat oleh admin
+  // Admin dan guru boleh melihat daftar (guru hanya kelasnya). Token QR hanya terlihat oleh admin.
   router.get('/', wajibLogin, wajibRole('admin', 'guru'), (req, res) => {
+    const l = lingkupSiswa(req.user);
     const syarat = [];
-    const param = [];
+    const param = [...l.param];
     if (req.query.kelas_id !== undefined) {
       const k = idAngka(req.query.kelas_id);
       if (!k) return res.status(400).json({ pesan: 'kelas_id tidak valid' });
@@ -62,15 +35,39 @@ function buatRouterSiswa({ db, wajibLogin, wajibRole }) {
       param.push(like, like);
     }
     const kolom = req.user.role === 'admin' ? `${KOLOM}, s.qr_token` : KOLOM;
-    const where = syarat.length ? `WHERE ${syarat.join(' AND ')}` : '';
+    const where = `WHERE 1 = 1 ${l.sql} ${syarat.map((x) => `AND ${x}`).join(' ')}`;
+    // urutan param: potongan lingkup (guru) dulu, lalu filter lain -> sesuai urutan di atas
     const data = db
       .prepare(`SELECT ${kolom} ${DARI} ${where} ORDER BY k.nama, s.nama LIMIT 1000`)
       .all(...param);
     res.json({ data });
   });
 
+  router.get('/template', ...admin, async (req, res, next) => {
+    try {
+      const { wb, namaFile } = excel.templateSiswa();
+      await excel.kirim(res, wb, namaFile);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/impor', ...admin, unggah.single('file'), async (req, res, next) => {
+    try {
+      if (!req.file) return res.status(400).json({ pesan: 'Pilih file Excel (.xlsx) dulu' });
+      if (!/\.xlsx$/i.test(req.file.originalname)) {
+        return res.status(400).json({ pesan: 'Format file harus .xlsx' });
+      }
+      const baca = await bacaExcel(req.file.buffer);
+      if (baca.galat) return res.status(400).json({ pesan: baca.galat });
+      res.json(imporBaris(db, baca.baris));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post('/', ...admin, (req, res, next) => {
-    const d = bacaInput(req.body);
+    const d = periksaSiswa(db, req.body);
     if (d.galat) return res.status(400).json({ pesan: d.galat });
     try {
       const r = db
@@ -85,12 +82,14 @@ function buatRouterSiswa({ db, wajibLogin, wajibRole }) {
 
   router.put('/:id', ...admin, (req, res, next) => {
     const id = idAngka(req.params.id);
-    if (!id || !ambil(id)) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
-    const d = bacaInput(req.body);
+    const lama = id && ambil(id);
+    if (!lama) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
+    const d = periksaSiswa(db, req.body);
     if (d.galat) return res.status(400).json({ pesan: d.galat });
+    const aktif = typeof (req.body || {}).aktif === 'boolean' ? (req.body.aktif ? 1 : 0) : lama.aktif;
     try {
-      db.prepare('UPDATE siswa SET nis = ?, nisn = ?, nama = ?, jenis_kelamin = ?, kelas_id = ? WHERE id = ?')
-        .run(d.nis, d.nisn, d.nama, d.jk, d.kelasId, id);
+      db.prepare('UPDATE siswa SET nis = ?, nisn = ?, nama = ?, jenis_kelamin = ?, kelas_id = ?, aktif = ? WHERE id = ?')
+        .run(d.nis, d.nisn, d.nama, d.jk, d.kelasId, aktif, id);
       res.json({ data: ambil(id) });
     } catch (err) {
       if (jenisError(err) === 'unik') return res.status(409).json({ pesan: pesanKembar(err) });
@@ -106,10 +105,15 @@ function buatRouterSiswa({ db, wajibLogin, wajibRole }) {
     res.json({ data: ambil(id) });
   });
 
+  // Siswa yang sudah punya data presensi tidak boleh dihapus (nonaktifkan saja)
   router.delete('/:id', ...admin, (req, res) => {
     const id = idAngka(req.params.id);
-    const r = id ? db.prepare('DELETE FROM siswa WHERE id = ?').run(id) : { changes: 0 };
-    if (!r.changes) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
+    if (!id || !ambil(id)) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
+    const n = db.prepare('SELECT COUNT(*) AS n FROM presensi WHERE siswa_id = ?').get(id).n;
+    if (n > 0) {
+      return res.status(409).json({ pesan: 'Siswa ini sudah punya data presensi. Nonaktifkan saja lewat tombol Ubah.' });
+    }
+    db.prepare('DELETE FROM siswa WHERE id = ?').run(id);
     res.json({ pesan: 'Siswa dihapus' });
   });
 

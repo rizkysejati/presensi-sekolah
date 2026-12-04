@@ -1,7 +1,7 @@
 // Membuat akun admin pertama: npm run seed
 const bcrypt = require('bcryptjs');
 const config = require('./config');
-const { openDb } = require('./db');
+const { bukaDb } = require('./db/koneksi');
 
 const username = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD;
@@ -11,7 +11,7 @@ if (!password || password.length < 8) {
   process.exit(1);
 }
 
-const db = openDb(config.dbPath);
+const db = bukaDb(config.dbPath);
 const sudahAda = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
 
 if (sudahAda) {

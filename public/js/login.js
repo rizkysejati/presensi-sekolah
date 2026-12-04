@@ -1,5 +1,5 @@
 const form = document.getElementById('form-login');
-const pesan = document.getElementById('pesan');
+const pesan = document.getElementById('login-pesan');
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -1,7 +1,7 @@
 // Route: /api/pengguna (akun admin, guru, petugas). Hanya admin.
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { teks, idAngka, jenisError } = require('../util');
+const { teks, idAngka, jenisError } = require('../utils/validasi');
 
 const ROLE = ['admin', 'guru', 'petugas'];
 const sandiValid = (s) => typeof s === 'string' && s.length >= 8 && s.length <= 200;
@@ -28,9 +28,7 @@ function buatRouterPengguna({ db, wajibLogin, wajibRole }) {
       }
       if (!nama) return res.status(400).json({ pesan: 'Nama wajib diisi' });
       if (!ROLE.includes(b.role)) return res.status(400).json({ pesan: 'Peran tidak valid' });
-      if (!sandiValid(b.password)) {
-        return res.status(400).json({ pesan: 'Password minimal 8 karakter' });
-      }
+      if (!sandiValid(b.password)) return res.status(400).json({ pesan: 'Password minimal 8 karakter' });
       const hash = await bcrypt.hash(b.password, 10);
       const r = db
         .prepare('INSERT INTO users (username, password_hash, nama, role) VALUES (?,?,?,?)')
