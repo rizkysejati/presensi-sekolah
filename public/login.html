@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login - Presensi Sekolah</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="halaman-login">
+  <main class="login-kotak">
+    <h1>Presensi Sekolah</h1>
+    <p class="sub">Masuk untuk melanjutkan</p>
+    <form id="form-login">
+      <div class="baris">
+        <label for="username">Username</label>
+        <input id="username" type="text" autocomplete="username" required>
+      </div>
+      <div class="baris">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="tombol" type="submit">Masuk</button>
+      <p id="login-pesan" role="alert"></p>
+    </form>
+  </main>
+  <script src="/js/login.js"></script>
+</body>
+</html>
