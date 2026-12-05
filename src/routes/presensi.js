@@ -1,8 +1,9 @@
-// Route: /api/presensi (scan, aktivitas terbaru, presensi manual per kelas)
+// Route: /api/presensi (scan, aktivitas terbaru, presensi manual per kelas, tutup hari)
 const express = require('express');
 const { idAngka } = require('../utils/validasi');
 const { tanggalValid } = require('../services/waktu');
 const { bolehAksesKelas } = require('../services/akses');
+const { tutupHari } = require('../services/penutupan');
 
 function buatRouterPresensi({ db, wajibLogin, wajibRole, presensi, sekarang }) {
   const router = express.Router();
@@ -47,9 +48,33 @@ function buatRouterPresensi({ db, wajibLogin, wajibRole, presensi, sekarang }) {
     if (!kelas) return;
     const b = req.body || {};
     if (!tanggalValid(b.tanggal)) return res.status(400).json({ pesan: 'Tanggal harus berformat YYYY-MM-DD' });
-    const h = presensi.simpanKelas(kelas.id, b.tanggal, b.data, req.user.id);
+    const h = presensi.simpanKelas(kelas.id, b.tanggal, b.data, req.user, b.alasan);
     if (h.galat) return res.status(400).json({ pesan: h.galat });
-    res.json({ pesan: 'Presensi disimpan', tersimpan: h.tersimpan });
+    res.json({ pesan: 'Presensi disimpan', tersimpan: h.tersimpan, koreksi: h.koreksi });
+  });
+
+  // Siswa yang belum punya catatan pada tanggal itu dicatat Alpa.
+  // Admin boleh untuk semua kelas; guru hanya untuk kelas yang dia walikan (kirim kelas_id).
+  router.post('/tutup-hari', ...pengajar, (req, res) => {
+    const b = req.body || {};
+    const tanggal = b.tanggal === undefined ? sekarang().tanggal : b.tanggal;
+    if (!tanggalValid(tanggal)) return res.status(400).json({ pesan: 'Tanggal harus berformat YYYY-MM-DD' });
+    if (tanggal > sekarang().tanggal) return res.status(400).json({ pesan: 'Tanggal tidak boleh di masa depan' });
+    let kelasId = null;
+    if (b.kelas_id !== undefined && b.kelas_id !== null && b.kelas_id !== '') {
+      kelasId = idAngka(b.kelas_id);
+      if (!kelasId || !db.prepare('SELECT 1 FROM kelas WHERE id = ?').get(kelasId)) {
+        return res.status(404).json({ pesan: 'Kelas tidak ditemukan' });
+      }
+      if (!bolehAksesKelas(db, req.user, kelasId)) {
+        return res.status(403).json({ pesan: 'Ini bukan kelas yang kamu walikan' });
+      }
+    } else if (req.user.role !== 'admin') {
+      return res.status(403).json({ pesan: 'Hanya admin yang boleh menutup semua kelas sekaligus' });
+    }
+    const h = tutupHari(db, tanggal, { kelasId, user: req.user });
+    if (h.galat) return res.status(400).json({ pesan: h.galat });
+    res.json({ pesan: `${h.ditandai} siswa dicatat Alpa`, ditandai: h.ditandai });
   });
 
   return router;

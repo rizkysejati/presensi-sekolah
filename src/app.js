@@ -18,9 +18,17 @@ const { buatRouterPresensi } = require('./routes/presensi');
 const { buatRouterRekap } = require('./routes/rekap');
 const { buatRouterDashboard } = require('./routes/dashboard');
 const { buatRouterKartu } = require('./routes/kartu');
+const { buatRouterIzin } = require('./routes/izin');
+const { buatRouterAnak } = require('./routes/anak');
+const { buatRouterProfil } = require('./routes/profil');
+const { buatRouterLibur } = require('./routes/libur');
+const { buatRouterJadwal } = require('./routes/jadwal');
+const { buatRouterLog } = require('./routes/log');
 
 // "sekarang" bisa diganti saat tes supaya jam bisa diatur sesuka hati
-function createApp({ db, jwtSecret, secureCookie = false, loginMax = 10, zona = 'Asia/Pontianak', sekarang }) {
+function createApp({
+  db, jwtSecret, secureCookie = false, loginMax = 10, zona = 'Asia/Pontianak', sekarang, uploadDir = './uploads',
+}) {
   const app = express();
   const { wajibLogin, wajibRole } = buatAuth(db, jwtSecret);
   const waktu = sekarang || (() => sekarangDi(zona));
@@ -28,7 +36,7 @@ function createApp({ db, jwtSecret, secureCookie = false, loginMax = 10, zona = 
   const presensi = buatLayananPresensi({ db, sekarang: waktu });
   const rekap = buatLayananRekap({ db, presensi });
   const dashboard = buatLayananDashboard({ db, presensi, sekarang: waktu });
-  const dasar = { db, wajibLogin, wajibRole, sekarang: waktu };
+  const dasar = { db, wajibLogin, wajibRole, sekarang: waktu, uploadDir, loginMax };
 
   app.disable('x-powered-by');
   app.use(
@@ -64,6 +72,12 @@ function createApp({ db, jwtSecret, secureCookie = false, loginMax = 10, zona = 
   app.use('/api/rekap', buatRouterRekap({ ...dasar, rekap }));
   app.use('/api/dashboard', buatRouterDashboard({ ...dasar, dashboard }));
   app.use('/api/kartu', buatRouterKartu(dasar));
+  app.use('/api/izin', buatRouterIzin(dasar));
+  app.use('/api/anak', buatRouterAnak(dasar));
+  app.use('/api/profil', buatRouterProfil(dasar));
+  app.use('/api/libur', buatRouterLibur(dasar));
+  app.use('/api/jadwal', buatRouterJadwal(dasar));
+  app.use('/api/log', buatRouterLog(dasar));
 
   // Route /api yang tidak dikenal
   app.use('/api', (req, res) => res.status(404).json({ pesan: 'Tidak ditemukan' }));

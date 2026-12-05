@@ -102,11 +102,12 @@ test('31. presensi manual: guru hanya kelasnya, tanggal masa depan dan data sala
 
 test('32. presensi manual bisa diubah ulang beserta keterangannya', () => dengan(async ({ api }) => {
   const { budi, k1 } = await dasar(api);
-  const kirim = (status, keterangan) => api('PUT', `/api/presensi/kelas/${k1}`, 'guru1', {
-    tanggal: '2026-12-07', data: [{ siswa_id: budi.id, status, keterangan }],
+  const kirim = (status, keterangan, alasan) => api('PUT', `/api/presensi/kelas/${k1}`, 'guru1', {
+    tanggal: '2026-12-07', data: [{ siswa_id: budi.id, status, keterangan }], alasan,
   });
   await kirim('sakit', 'Demam');
-  await kirim('izin', 'Acara keluarga');
+  assert.equal((await kirim('izin', 'Acara keluarga')).status, 400); // mengubah status yang ada wajib beralasan
+  assert.equal((await kirim('izin', 'Acara keluarga', 'Surat dari orang tua')).status, 200);
   const b = (await api('GET', `/api/presensi/kelas/${k1}?tanggal=2026-12-07`, 'guru1')).data.find((x) => x.siswa_id === budi.id);
   assert.equal(b.status, 'izin');
   assert.equal(b.keterangan, 'Acara keluarga');

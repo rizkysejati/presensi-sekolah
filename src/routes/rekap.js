@@ -8,7 +8,7 @@ const excel = require('../services/excel');
 
 function buatRouterRekap({ db, wajibLogin, wajibRole, rekap, sekarang }) {
   const router = express.Router();
-  const pengajar = [wajibLogin, wajibRole('admin', 'guru')];
+  const pengajar = [wajibLogin, wajibRole('admin', 'guru', 'kepsek')];
 
   function kelasDariQuery(req, res) {
     const kelasId = idAngka(req.query.kelas_id);
@@ -46,7 +46,7 @@ function buatRouterRekap({ db, wajibLogin, wajibRole, rekap, sekarang }) {
       res.status(400).json({ pesan: 'Bulan harus berformat YYYY-MM' });
       return null;
     }
-    return rekap.bulanan(kelasId, bulan);
+    return rekap.bulanan(kelasId, bulan, sekarang().tanggal);
   }
 
   router.get('/harian', ...pengajar, (req, res) => {

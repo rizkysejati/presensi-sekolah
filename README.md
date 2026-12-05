@@ -5,7 +5,7 @@ Web presensi siswa dengan QR code sebagai metode utama.
 ## Roadmap
 
 - [x] Versi 1: Absen QR dasar dan rekap
-- [ ] Versi 2: Izin, peran lengkap, koreksi
+- [x] Versi 2: Izin, peran lengkap, koreksi
 - [ ] Versi 3: Notifikasi dan laporan
 - [ ] Versi 4: Absen per mata pelajaran
 - [ ] Versi 5: Keamanan, offline, PWA
@@ -18,6 +18,7 @@ npm install
 cp .env.example .env     # Windows: Copy-Item .env.example .env, lalu isi JWT_SECRET dan ADMIN_PASSWORD
 npm test
 npm run seed             # membuat akun admin pertama
+npm run seed:demo        # (opsional) data contoh: guru, petugas, kelas, siswa, ortu, riwayat presensi
 npm start                # buka http://localhost:3000
 ```
 

@@ -1,37 +1,71 @@
-// Kerangka halaman: sidebar ungu, header, dan pemeriksaan login/peran
-const IKON = {
-  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
-  scan: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/><line x1="7" y1="12" x2="17" y2="12"/>',
-  cek: '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
-  grafik: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
-  siswa: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  buku: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-  orang: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  atur: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
-  keluar: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
-};
+// Kerangka halaman: sidebar ungu dengan menu berkelompok (muat di layar), header, dan pemeriksaan login/peran
+const SEMUA_PERAN = ['admin', 'guru', 'petugas', 'kepsek', 'ortu', 'siswa'];
 
-// Ikon berupa teks SVG tetap (bukan data pengguna), jadi aman dipasang lewat innerHTML
-function ikon(nama) {
-  const s = el('span', { className: 'ikon' });
-  s.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[nama]}</svg>`;
-  return s;
-}
-
+// grup: tidak diisi = di bagian atas; 'bawah' = di dekat tombol Keluar
+const GRUP = { presensi: 'Presensi', data: 'Data sekolah', sistem: 'Pengaturan dan log' };
 const MENU = [
-  { kunci: 'dashboard', judul: 'Dashboard', href: '/dashboard.html', ikon: 'home', role: ['admin', 'guru', 'petugas'] },
-  { kunci: 'scan', judul: 'Scan presensi', href: '/scan.html', ikon: 'scan', role: ['admin', 'guru', 'petugas'] },
-  { kunci: 'manual', judul: 'Presensi manual', href: '/manual.html', ikon: 'cek', role: ['admin', 'guru'] },
-  { kunci: 'rekap', judul: 'Rekap', href: '/rekap.html', ikon: 'grafik', role: ['admin', 'guru'] },
-  { kunci: 'siswa', judul: 'Data siswa', href: '/siswa.html', ikon: 'siswa', role: ['admin'] },
-  { kunci: 'kelas', judul: 'Kelas dan tahun ajaran', href: '/kelas.html', ikon: 'buku', role: ['admin'] },
-  { kunci: 'pengguna', judul: 'Guru dan petugas', href: '/pengguna.html', ikon: 'orang', role: ['admin'] },
-  { kunci: 'pengaturan', judul: 'Pengaturan', href: '/pengaturan.html', ikon: 'atur', role: ['admin'] },
+  { kunci: 'dashboard', judul: 'Dashboard', href: '/dashboard.html', ikon: 'home', role: ['admin', 'guru', 'petugas', 'kepsek'] },
+  { kunci: 'anak', judul: 'Kehadiran dan izin', href: '/anak.html', ikon: 'siswa', role: ['ortu', 'siswa'] },
+
+  { kunci: 'kiosk', judul: 'Layar gerbang (kiosk)', href: '/kiosk.html', ikon: 'monitor', role: ['admin', 'guru', 'petugas'], grup: 'presensi' },
+  { kunci: 'scan', judul: 'Scan presensi', href: '/scan.html', ikon: 'scan', role: ['admin', 'guru', 'petugas'], grup: 'presensi' },
+  { kunci: 'manual', judul: 'Presensi manual', href: '/manual.html', ikon: 'cek', role: ['admin', 'guru'], grup: 'presensi' },
+  { kunci: 'izin', judul: 'Pengajuan izin', href: '/izin.html', ikon: 'berkas', role: ['admin', 'guru', 'kepsek'], grup: 'presensi' },
+  { kunci: 'rekap', judul: 'Rekap', href: '/rekap.html', ikon: 'grafik', role: ['admin', 'guru', 'kepsek'], grup: 'presensi' },
+
+  { kunci: 'siswa', judul: 'Data siswa', href: '/siswa.html', ikon: 'siswa', role: ['admin'], grup: 'data' },
+  { kunci: 'kenaikan', judul: 'Kenaikan kelas', href: '/kenaikan.html', ikon: 'naik', role: ['admin'], grup: 'data' },
+  { kunci: 'kelas', judul: 'Kelas dan tahun ajaran', href: '/kelas.html', ikon: 'buku', role: ['admin'], grup: 'data' },
+  { kunci: 'pengguna', judul: 'Akun pengguna', href: '/pengguna.html', ikon: 'orang', role: ['admin'], grup: 'data' },
+
+  { kunci: 'kalender', judul: 'Kalender libur', href: '/kalender.html', ikon: 'kalender', role: ['admin'], grup: 'sistem' },
+  { kunci: 'jadwal', judul: 'Jam khusus', href: '/jadwal.html', ikon: 'jam', role: ['admin'], grup: 'sistem' },
+  { kunci: 'pengaturan', judul: 'Pengaturan', href: '/pengaturan.html', ikon: 'atur', role: ['admin'], grup: 'sistem' },
+  { kunci: 'log', judul: 'Log aktivitas', href: '/log.html', ikon: 'daftar', role: ['admin', 'kepsek'], grup: 'sistem' },
+
+  { kunci: 'profil', judul: 'Profil dan password', href: '/profil.html', ikon: 'orang', role: SEMUA_PERAN, grup: 'bawah' },
 ];
 
 async function keluar() {
   await fetch('/api/auth/logout', { method: 'POST' });
   location.href = '/login.html';
+}
+
+// Grup menu yang sedang terbuka diingat di browser. Grup yang berisi halaman aktif selalu terbuka.
+const KUNCI_GRUP = 'presensi.grupMenuTerbuka';
+function bacaGrupTerbuka() {
+  try { return JSON.parse(localStorage.getItem(KUNCI_GRUP)) || []; } catch { return []; }
+}
+function simpanGrup(kunci, terbuka) {
+  const sisa = bacaGrupTerbuka().filter((k) => k !== kunci);
+  if (terbuka) sisa.push(kunci);
+  try { localStorage.setItem(KUNCI_GRUP, JSON.stringify(sisa)); } catch { /* boleh gagal */ }
+}
+
+function bangunMenu(peran, kunciAktif) {
+  const boleh = MENU.filter((m) => m.role.includes(peran));
+  const tautan = (m) => el('a', { href: m.href, className: m.kunci === kunciAktif ? 'aktif' : '', ...(m.kunci === kunciAktif ? { 'aria-current': 'page' } : {}) }, ikon(m.ikon), m.judul);
+  const nav = el('nav', { 'aria-label': 'Menu utama' }, boleh.filter((m) => !m.grup).map(tautan));
+  const tersimpan = bacaGrupTerbuka();
+
+  for (const [kunciGrup, namaGrup] of Object.entries(GRUP)) {
+    const isi = boleh.filter((m) => m.grup === kunciGrup);
+    if (isi.length === 0) continue;
+    const terbuka = isi.some((m) => m.kunci === kunciAktif) || tersimpan.includes(kunciGrup);
+    const daftar = el('div', { className: 'grup-isi', id: `grup-${kunciGrup}`, hidden: !terbuka }, isi.map(tautan));
+    const kepala = el('button', {
+      type: 'button', className: `grup-kepala${terbuka ? ' buka' : ''}`, 'aria-expanded': String(terbuka), 'aria-controls': `grup-${kunciGrup}`,
+    }, el('span', {}, namaGrup), ikon('panah'));
+    kepala.addEventListener('click', () => {
+      const buka = daftar.hidden; // hidden = sedang tertutup -> akan dibuka
+      daftar.hidden = !buka;
+      kepala.classList.toggle('buka', buka);
+      kepala.setAttribute('aria-expanded', String(buka));
+      simpanGrup(kunciGrup, buka);
+    });
+    nav.append(el('div', { className: 'grup' }, kepala, daftar));
+  }
+  return { nav, bawah: boleh.filter((m) => m.grup === 'bawah').map(tautan) };
 }
 
 // Dipanggil oleh tiap halaman. Mengembalikan { user, isi, cfg, hariIni }.
@@ -44,19 +78,20 @@ async function mulaiHalaman(kunci, judul, perankan) {
   }
   const { user } = await me.json();
   if (!perankan.includes(user.role)) {
-    location.href = '/dashboard.html';
+    location.href = beranda(user.role);
     return new Promise(() => {});
   }
   const pengaturan = await api('/api/pengaturan');
 
   document.title = `${judul} - Presensi Sekolah`;
+  const menu = bangunMenu(user.role, kunci);
   const sidebar = el('aside', { className: 'sidebar' },
     el('div', { className: 'merek' },
       el('span', { className: 'logo' }, 'P'),
       el('div', {}, el('strong', {}, 'Presensi'), el('small', {}, pengaturan.data.nama_sekolah))),
-    el('nav', {}, MENU.filter((m) => m.role.includes(user.role)).map((m) =>
-      el('a', { href: m.href, className: m.kunci === kunci ? 'aktif' : '' }, ikon(m.ikon), m.judul))),
-    el('button', { type: 'button', className: 'keluar', onclick: () => jalankan(keluar) }, ikon('keluar'), 'Keluar'));
+    menu.nav,
+    el('div', { className: 'sidebar-bawah' }, menu.bawah,
+      el('button', { type: 'button', className: 'keluar', onclick: () => jalankan(keluar) }, ikon('keluar'), 'Keluar')));
 
   const header = el('header', { className: 'atas' },
     el('button', { type: 'button', className: 'burger', 'aria-label': 'Buka menu', onclick: () => document.body.classList.toggle('menu-buka') }, '☰'),
@@ -66,6 +101,6 @@ async function mulaiHalaman(kunci, judul, perankan) {
       el('div', {}, el('strong', {}, user.nama), el('small', {}, user.role))));
 
   const isi = el('main', { className: 'isi' });
-  document.body.append(sidebar, el('div', { className: 'konten' }, header, el('p', { id: 'pesan', role: 'status' }), isi));
+  document.body.append(sidebar, el('div', { className: 'konten' }, header, isi));
   return { user, isi, cfg: pengaturan.data, hariIni: pengaturan.hari_ini };
 }

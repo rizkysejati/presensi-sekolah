@@ -21,10 +21,13 @@ function buatLayananRekap({ db, presensi }) {
 
   // "Hari efektif" = jumlah tanggal yang ada catatan presensi untuk kelas itu pada bulan tsb.
   // Persentase hadir = (hadir + terlambat) / hari efektif.
-  function bulanan(kelasId, bulan) {
+  // hariIni (opsional): catatan setelah tanggal itu (misalnya izin yang dijadwalkan) tidak dihitung
+  function bulanan(kelasId, bulan, hariIni) {
     const kelas = ambilKelas(kelasId);
     if (!kelas) return null;
-    const { awal, akhir } = rentangBulan(bulan);
+    const rentang = rentangBulan(bulan);
+    const awal = rentang.awal;
+    const akhir = hariIni && hariIni < rentang.akhir ? hariIni : rentang.akhir;
     const hariEfektif = db
       .prepare(
         `SELECT COUNT(DISTINCT p.tanggal) AS n

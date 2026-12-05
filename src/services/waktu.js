@@ -41,4 +41,10 @@ function tambahHari(tanggal, n) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { sekarangDi, detikDariJam, jamValid, tanggalValid, bulanValid, rentangBulan, tambahHari };
+// '2026-12-07' -> 1 (Senin) ... 7 (Minggu)
+function hariKe(tanggal) {
+  const h = new Date(`${tanggal}T00:00:00Z`).getUTCDay();
+  return h === 0 ? 7 : h;
+}
+
+module.exports = { sekarangDi, detikDariJam, jamValid, tanggalValid, bulanValid, rentangBulan, tambahHari, hariKe };

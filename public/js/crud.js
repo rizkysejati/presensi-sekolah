@@ -10,8 +10,9 @@ async function muatRef(ref) {
 }
 
 // Opsi:
-//  judul, url, field[], kolom[], aksi[] (tombol tambahan per baris), tanpaHapus, saring (kotak cari + filter kelas)
-//  field: { n, l, t: 'teks'|'sandi'|'pilih'|'cek', opsi, ref, kosong, hanyaBaru, hanyaUbah }
+//  judul, url, info, field[], kolom[], aksi[] (tombol tambahan per baris), tanpaHapus,
+//  namaBaris(row) (nama untuk konfirmasi hapus), saring (kotak cari + filter kelas)
+//  field: { n, l, t: 'teks'|'sandi'|'pilih'|'cek'|'tanggal'|'jam'|'area', opsi, ref, kosong, angka, hanyaBaru, hanyaUbah }
 //  kolom: [kunci, label, fungsiFormat(nilai, baris)]
 function buatCrud(o) {
   let sedangUbah = null;
@@ -28,7 +29,7 @@ function buatCrud(o) {
   const filter = o.saring ? el('select', { 'aria-label': 'Filter kelas' }) : null;
 
   const elemen = el('div', {},
-    el('section', { className: 'kartu' }, judulForm, form),
+    el('section', { className: 'kartu' }, judulForm, o.info ? el('p', { className: 'info' }, o.info) : null, form),
     el('section', { className: 'kartu' },
       o.saring ? el('div', { className: 'saring' }, cari, filter) : null,
       el('div', { className: 'gulir' }, el('table', { className: 'tabel' }, kepala, badan))));
@@ -49,10 +50,17 @@ function buatCrud(o) {
         input = el('select', { id, name: f.n },
           f.kosong ? el('option', { value: '' }, f.kosong) : null,
           opsi.map(([v, l]) => el('option', { value: String(v) }, l)));
+      } else if (f.t === 'area') {
+        input = el('textarea', { id, name: f.n, rows: 3, maxLength: 200 });
+      } else if (f.t === 'sandi') {
+        input = el('input', {
+          id, name: f.n, type: 'password', autocomplete: 'new-password', maxLength: 200,
+          placeholder: sedangUbah ? 'Kosongkan jika tidak diganti' : '',
+        });
+        input = bungkusSandi(input);
       } else {
         input = el('input', {
-          id, name: f.n, type: f.t === 'sandi' ? 'password' : 'text', autocomplete: 'off', maxLength: 100,
-          placeholder: f.t === 'sandi' && sedangUbah ? 'Kosongkan jika tidak diganti' : '',
+          id, name: f.n, type: { tanggal: 'date', jam: 'time' }[f.t] || 'text', autocomplete: 'off', maxLength: 100,
         });
       }
       isiForm.append(el('div', { className: 'baris' }, el('label', { htmlFor: id }, f.l), input));
@@ -79,7 +87,7 @@ function buatCrud(o) {
       const i = kolomForm(f.n);
       if (!i || (sedangUbah && f.hanyaBaru)) continue;
       if (f.t === 'cek') hasil[f.n] = i.checked;
-      else if (f.t === 'pilih' && f.ref) hasil[f.n] = i.value === '' ? null : Number(i.value);
+      else if (f.t === 'pilih' && (f.ref || f.angka)) hasil[f.n] = i.value === '' ? null : Number(i.value);
       else if (f.t === 'sandi') { if (i.value !== '') hasil[f.n] = i.value; }
       else hasil[f.n] = i.value;
     }
@@ -120,7 +128,8 @@ function buatCrud(o) {
   }
 
   async function hapus(row) {
-    if (!confirm(`Hapus "${row.nama || row.username}"? Data yang dihapus tidak bisa dikembalikan.`)) return;
+    const nama = o.namaBaris ? o.namaBaris(row) : (row.nama || row.username || 'data ini');
+    if (!(await tanya({ judul: 'Hapus data?', isi: `"${nama}" akan dihapus. Data yang dihapus tidak bisa dikembalikan.`, ok: 'Hapus', bahaya: true }))) return;
     await api(`${o.url}/${row.id}`, 'DELETE');
     pesan('Data dihapus');
     sedangUbah = null;

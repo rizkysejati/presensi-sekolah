@@ -1,6 +1,7 @@
 // Angka-angka untuk halaman dashboard
 const { lingkupSiswa } = require('./akses');
 const { tambahHari } = require('./waktu');
+const { hariSekolah } = require('./kalender');
 
 function buatLayananDashboard({ db, presensi, sekarang }) {
   function ringkasan(user) {
@@ -58,6 +59,7 @@ function buatLayananDashboard({ db, presensi, sekarang }) {
 
     return {
       tanggal,
+      hari: hariSekolah(db, tanggal),
       total_siswa: total,
       status,
       belum_absen: Math.max(0, total - tercatat),

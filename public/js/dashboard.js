@@ -1,6 +1,6 @@
 // Dashboard: ringkasan presensi hari ini
 jalankan(async () => {
-  const { isi } = await mulaiHalaman('dashboard', 'Dashboard', ['admin', 'guru', 'petugas']);
+  const { isi } = await mulaiHalaman('dashboard', 'Dashboard', ['admin', 'guru', 'petugas', 'kepsek']);
   const d = (await api('/api/dashboard')).data;
 
   const kartuStat = (label, nilai, warna, ikonNama) =>
@@ -9,6 +9,7 @@ jalankan(async () => {
       el('div', {}, el('small', {}, label), el('strong', {}, String(nilai))));
 
   isi.append(
+    d.hari.sekolah ? null : el('div', { className: 'banner' }, `Hari ini bukan hari sekolah: ${d.hari.alasan}. Scan ditolak.`),
     el('p', { className: 'info' }, `Ringkasan hari ini, ${formatTanggal(d.tanggal)}`),
     el('div', { className: 'grid stat-grid' },
       kartuStat('Total siswa', d.total_siswa, 'ungu', 'siswa'),

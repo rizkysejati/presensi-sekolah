@@ -1,10 +1,11 @@
-// Route: /api/siswa (data siswa, token QR, impor dan template Excel)
+// Route: /api/siswa (data siswa, token QR, impor/template Excel, pindah dan lulus massal)
 const express = require('express');
 const multer = require('multer');
 const { idAngka, jenisError } = require('../utils/validasi');
 const { lingkupSiswa } = require('../services/akses');
 const { buatToken, periksaSiswa, pesanKembar, imporBaris } = require('../services/siswa');
 const { bacaExcel } = require('../services/impor');
+const { catat } = require('../services/log');
 const excel = require('../services/excel');
 
 // File impor disimpan sementara di memori, maksimal 2 MB
@@ -36,7 +37,6 @@ function buatRouterSiswa({ db, wajibLogin, wajibRole }) {
     }
     const kolom = req.user.role === 'admin' ? `${KOLOM}, s.qr_token` : KOLOM;
     const where = `WHERE 1 = 1 ${l.sql} ${syarat.map((x) => `AND ${x}`).join(' ')}`;
-    // urutan param: potongan lingkup (guru) dulu, lalu filter lain -> sesuai urutan di atas
     const data = db
       .prepare(`SELECT ${kolom} ${DARI} ${where} ORDER BY k.nama, s.nama LIMIT 1000`)
       .all(...param);
@@ -60,10 +60,40 @@ function buatRouterSiswa({ db, wajibLogin, wajibRole }) {
       }
       const baca = await bacaExcel(req.file.buffer);
       if (baca.galat) return res.status(400).json({ pesan: baca.galat });
-      res.json(imporBaris(db, baca.baris));
+      const hasil = imporBaris(db, baca.baris);
+      catat(db, req.user, 'siswa_impor', 'siswa', null, { berhasil: hasil.berhasil, gagal: hasil.gagal.length });
+      res.json(hasil);
     } catch (err) {
       next(err);
     }
+  });
+
+  // Kenaikan kelas / pindah kelas / lulus untuk banyak siswa sekaligus
+  // { siswa_ids: [..], aksi: 'pindah' | 'lulus', kelas_id }  ('lulus' = siswa dinonaktifkan)
+  router.post('/pindah-massal', ...admin, (req, res) => {
+    const b = req.body || {};
+    const ids = Array.isArray(b.siswa_ids) ? [...new Set(b.siswa_ids.map(idAngka))] : [];
+    if (ids.length === 0 || ids.length > 1000 || ids.includes(null)) {
+      return res.status(400).json({ pesan: 'Pilih 1 sampai 1000 siswa' });
+    }
+    if (b.aksi !== 'pindah' && b.aksi !== 'lulus') return res.status(400).json({ pesan: 'aksi harus pindah atau lulus' });
+    let kelas = null;
+    if (b.aksi === 'pindah') {
+      const kelasId = idAngka(b.kelas_id);
+      kelas = kelasId && db.prepare('SELECT id, nama FROM kelas WHERE id = ?').get(kelasId);
+      if (!kelas) return res.status(400).json({ pesan: 'Kelas tujuan tidak ditemukan' });
+    }
+    let diproses = 0;
+    db.transaction(() => {
+      const ubah = b.aksi === 'pindah'
+        ? db.prepare('UPDATE siswa SET kelas_id = ? WHERE id = ? AND aktif = 1')
+        : db.prepare('UPDATE siswa SET aktif = 0 WHERE id = ? AND aktif = 1');
+      for (const id of ids) diproses += (b.aksi === 'pindah' ? ubah.run(kelas.id, id) : ubah.run(id)).changes;
+      catat(db, req.user, b.aksi === 'pindah' ? 'siswa_pindah_kelas' : 'siswa_lulus', 'siswa', null, {
+        jumlah: diproses, ke_kelas: kelas ? kelas.nama : null,
+      });
+    })();
+    res.json({ pesan: `${diproses} siswa diproses`, diproses });
   });
 
   router.post('/', ...admin, (req, res, next) => {
@@ -100,20 +130,26 @@ function buatRouterSiswa({ db, wajibLogin, wajibRole }) {
   // Dipakai kalau kartu QR hilang: token lama langsung tidak berlaku
   router.post('/:id/token-baru', ...admin, (req, res) => {
     const id = idAngka(req.params.id);
-    if (!id || !ambil(id)) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
+    const s = id && ambil(id);
+    if (!s) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
     db.prepare('UPDATE siswa SET qr_token = ? WHERE id = ?').run(buatToken(), id);
+    catat(db, req.user, 'token_qr_baru', 'siswa', id, { siswa: s.nama });
     res.json({ data: ambil(id) });
   });
 
-  // Siswa yang sudah punya data presensi tidak boleh dihapus (nonaktifkan saja)
+  // Siswa yang sudah punya data presensi atau izin tidak boleh dihapus (nonaktifkan saja)
   router.delete('/:id', ...admin, (req, res) => {
     const id = idAngka(req.params.id);
-    if (!id || !ambil(id)) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
-    const n = db.prepare('SELECT COUNT(*) AS n FROM presensi WHERE siswa_id = ?').get(id).n;
-    if (n > 0) {
-      return res.status(409).json({ pesan: 'Siswa ini sudah punya data presensi. Nonaktifkan saja lewat tombol Ubah.' });
+    const s = id && ambil(id);
+    if (!s) return res.status(404).json({ pesan: 'Siswa tidak ditemukan' });
+    const pakai =
+      db.prepare('SELECT COUNT(*) AS n FROM presensi WHERE siswa_id = ?').get(id).n +
+      db.prepare('SELECT COUNT(*) AS n FROM izin WHERE siswa_id = ?').get(id).n;
+    if (pakai > 0) {
+      return res.status(409).json({ pesan: 'Siswa ini sudah punya data presensi atau izin. Nonaktifkan saja lewat tombol Ubah.' });
     }
     db.prepare('DELETE FROM siswa WHERE id = ?').run(id);
+    catat(db, req.user, 'siswa_dihapus', 'siswa', id, { siswa: s.nama, nis: s.nis });
     res.json({ pesan: 'Siswa dihapus' });
   });
 

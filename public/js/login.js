@@ -1,25 +1,25 @@
+// Halaman login: kolom password punya ikon mata, dan tujuan setelah login mengikuti peran
 const form = document.getElementById('form-login');
-const pesan = document.getElementById('login-pesan');
+const teksPesan = document.getElementById('login-pesan');
+const kolomSandi = el('input', { id: 'password', type: 'password', autocomplete: 'current-password', required: true });
+document.getElementById('slot-sandi').append(bungkusSandi(kolomSandi));
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  pesan.textContent = '';
+  teksPesan.textContent = '';
   try {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: document.getElementById('username').value,
-        password: document.getElementById('password').value,
-      }),
+      body: JSON.stringify({ username: document.getElementById('username').value, password: kolomSandi.value }),
     });
     const data = await res.json();
     if (!res.ok) {
-      pesan.textContent = data.pesan;
+      teksPesan.textContent = data.pesan;
       return;
     }
-    location.href = '/dashboard.html';
+    location.href = beranda(data.user.role);
   } catch {
-    pesan.textContent = 'Tidak bisa terhubung ke server';
+    teksPesan.textContent = 'Tidak bisa terhubung ke server';
   }
 });

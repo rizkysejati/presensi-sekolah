@@ -34,8 +34,8 @@ function buatRouterKelas({ db, wajibLogin, wajibRole }) {
     return { nama, tahunId, waliId };
   }
 
-  // Admin melihat semua kelas; guru hanya kelas yang dia walikan
-  router.get('/', wajibLogin, wajibRole('admin', 'guru'), (req, res) => {
+  // Admin dan kepala sekolah melihat semua kelas; guru hanya kelas yang dia walikan
+  router.get('/', wajibLogin, wajibRole('admin', 'guru', 'kepsek'), (req, res) => {
     const syarat = [];
     const param = [];
     if (req.user.role === 'guru') {

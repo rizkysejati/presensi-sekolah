@@ -1,5 +1,8 @@
 // Alat bantu untuk file tes (bukan tes). Menyalakan server dengan database di memori
 // dan jam palsu yang bisa diatur.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const bcrypt = require('bcryptjs');
 const { bukaDb } = require('../src/db/koneksi');
 const { createApp } = require('../src/app');
@@ -7,7 +10,7 @@ const { createApp } = require('../src/app');
 const SECRET = 'rahasia-untuk-tes-minimal-32-karakter-ya';
 const PASS = 'passwordku123';
 
-// Akun tes: admin, guru1, guru2, petugas1 (semua berpassword PASS), budi = guru nonaktif
+// Akun tes (semua berpassword PASS): admin, guru1, guru2, petugas1, kepsek1, ortu1, ortu2, siswa1; budi = guru nonaktif
 async function mulai(opsi = {}) {
   const db = bukaDb(':memory:');
   const hash = bcrypt.hashSync(PASS, 4); // cost kecil agar tes cepat
@@ -16,12 +19,17 @@ async function mulai(opsi = {}) {
   ins.run('guru1', hash, 'Guru Satu', 'guru', 1);
   ins.run('guru2', hash, 'Guru Dua', 'guru', 1);
   ins.run('petugas1', hash, 'Petugas Satu', 'petugas', 1);
+  ins.run('kepsek1', hash, 'Kepala Sekolah', 'kepsek', 1);
+  ins.run('ortu1', hash, 'Ortu Satu', 'ortu', 1);
+  ins.run('ortu2', hash, 'Ortu Dua', 'ortu', 1);
+  ins.run('siswa1', hash, 'Siswa Satu', 'siswa', 1);
   ins.run('budi', hash, 'Budi Nonaktif', 'guru', 0);
 
   // 2026-12-07 adalah hari Senin. Jam awal 06:50 (sebelum jam masuk 07:00).
   let waktu = { tanggal: '2026-12-07', jam: '06:50:00' };
+  const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'presensi-uji-'));
   const app = createApp({
-    db, jwtSecret: SECRET, loginMax: 1000, sekarang: () => ({ ...waktu }), ...opsi,
+    db, jwtSecret: SECRET, loginMax: 1000, sekarang: () => ({ ...waktu }), uploadDir, ...opsi,
   });
   const server = await new Promise((ok) => { const s = app.listen(0, () => ok(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -36,7 +44,7 @@ async function mulai(opsi = {}) {
   }
 
   const cookie = {};
-  for (const u of ['admin', 'guru1', 'guru2', 'petugas1']) cookie[u] = (await login(u)).cookie;
+  for (const u of ['admin', 'guru1', 'guru2', 'petugas1', 'kepsek1', 'ortu1', 'ortu2', 'siswa1']) cookie[u] = (await login(u)).cookie;
 
   // siapa: 'admin' | 'guru1' | 'guru2' | 'petugas1' | null (tanpa login)
   async function api(metode, url, siapa, body) {
@@ -52,7 +60,7 @@ async function mulai(opsi = {}) {
   return {
     db, server, base, api, login, cookie,
     setWaktu: (tanggal, jam) => { waktu = { tanggal, jam }; },
-    tutup: () => { server.closeAllConnections(); server.close(); },
+    tutup: () => { server.closeAllConnections(); server.close(); fs.rmSync(uploadDir, { recursive: true, force: true }); },
   };
 }
 
@@ -85,4 +93,10 @@ async function dasar(api) {
   return { tahunId: t.data.id, k1, k2, guru1, guru2, budi, sari, andi };
 }
 
-module.exports = { SECRET, PASS, mulai, dengan, idPengguna, dasar };
+// Menautkan akun ortu/siswa ke siswa (langsung ke database, tanpa lewat API)
+function tautkan(c, username, siswaId) {
+  const u = c.db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+  c.db.prepare('INSERT INTO tautan_siswa (user_id, siswa_id) VALUES (?, ?)').run(u.id, siswaId);
+}
+
+module.exports = { SECRET, PASS, mulai, dengan, idPengguna, dasar, tautkan };

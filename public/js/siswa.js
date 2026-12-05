@@ -23,7 +23,7 @@ jalankan(async () => {
       {
         label: 'Token baru',
         fn: async (row) => {
-          if (!confirm(`Buat token QR baru untuk ${row.nama}? Kartu QR lama tidak akan berlaku lagi.`)) return;
+          if (!(await tanya({ judul: 'Buat token QR baru?', isi: `Kartu QR lama milik ${row.nama} langsung tidak berlaku. Kartu baru perlu dicetak.`, ok: 'Buat token baru', bahaya: true }))) return;
           await api(`/api/siswa/${row.id}/token-baru`, 'POST');
           pesan('Token QR baru dibuat. Cetak ulang kartunya.');
         },
